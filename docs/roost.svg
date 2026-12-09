@@ -19,16 +19,16 @@
     <text x="818" y="60" font-size="12" fill="#fff" fill-opacity="0.45">3</text>
     <g>
       <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.94;0.98;1" dur="10s" repeatCount="indefinite"/>
-      <rect class="win" x="50" y="74" height="310" rx="10">
+      <rect class="win" x="50" y="74" width="386" height="310" rx="10">
         <animate attributeName="width" values="780;780;386;386" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/>
         <animate attributeName="stroke-opacity" values="1;1;0;0" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite"/>
       </rect>
-      <rect class="win" x="444" y="74" width="386" rx="10">
+      <rect class="win" x="444" y="74" width="386" height="151" rx="10">
         <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite"/>
         <animate attributeName="height" values="310;310;151;151" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/>
         <animate attributeName="stroke-opacity" values="1;1;0;0" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite"/>
       </rect>
-      <rect class="win" x="444" y="233" height="151" rx="10">
+      <rect class="win" x="444" y="233" width="189" height="151" rx="10">
         <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite"/>
         <animate attributeName="width" values="386;386;189;189" keyTimes="0;0.55;0.6;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/>
         <animate attributeName="stroke-opacity" values="1;1;0;0" keyTimes="0;0.55;0.6;1" dur="10s" repeatCount="indefinite"/>
