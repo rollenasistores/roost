@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 430" width="880" height="430" role="img" aria-label="Four windows opening one after another. Each new window splits the space of the one before it, and the newest has a gradient border.">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#33ccff"/><stop offset="1" stop-color="#00ff99"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#33ccff" stop-opacity="0.35"/><stop offset="1" stop-color="#33ccff" stop-opacity="0"/></radialGradient>
+    <clipPath id="frame"><rect width="880" height="430" rx="26"/></clipPath>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .win { fill: #fff; fill-opacity: 0.08; stroke: url(#edge); stroke-width: 3; }
+      @media (prefers-reduced-motion: reduce) { animate { display: none; } }
+    </style>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="880" height="430" fill="#0b0a12"/>
+    <ellipse cx="700" cy="60" rx="420" ry="280" fill="url(#glow)"/>
+    <rect x="40" y="36" width="800" height="358" rx="16" fill="#000" fill-opacity="0.45" stroke="#fff" stroke-opacity="0.12"/>
+    <text x="60" y="60" font-size="12" font-weight="700" fill="#fff" fill-opacity="0.75">Roost</text>
+    <text x="786" y="60" font-size="12" font-weight="800" fill="#fff">1</text>
+    <text x="802" y="60" font-size="12" fill="#fff" fill-opacity="0.45">2</text>
+    <text x="818" y="60" font-size="12" fill="#fff" fill-opacity="0.45">3</text>
+    <g>
+      <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.94;0.98;1" dur="10s" repeatCount="indefinite"/>
+      <rect class="win" x="50" y="74" height="310" rx="10">
+        <animate attributeName="width" values="780;780;386;386" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/>
+        <animate attributeName="stroke-opacity" values="1;1;0;0" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite"/>
+      </rect>
+      <rect class="win" x="444" y="74" width="386" rx="10">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite"/>
+        <animate attributeName="height" values="310;310;151;151" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/>
+        <animate attributeName="stroke-opacity" values="1;1;0;0" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite"/>
+      </rect>
+      <rect class="win" x="444" y="233" height="151" rx="10">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite"/>
+        <animate attributeName="width" values="386;386;189;189" keyTimes="0;0.55;0.6;1" dur="10s" repeatCount="indefinite" calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1"/>
+        <animate attributeName="stroke-opacity" values="1;1;0;0" keyTimes="0;0.55;0.6;1" dur="10s" repeatCount="indefinite"/>
+      </rect>
+      <rect class="win" x="641" y="233" width="189" height="151" rx="10">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.55;0.6;1" dur="10s" repeatCount="indefinite"/>
+      </rect>
+      <g fill="#fff" fill-opacity="0.35">
+        <circle cx="66" cy="90" r="4"/><circle cx="80" cy="90" r="4"/><circle cx="94" cy="90" r="4"/>
+        <g><animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.15;0.2;1" dur="10s" repeatCount="indefinite"/><circle cx="460" cy="90" r="4"/><circle cx="474" cy="90" r="4"/><circle cx="488" cy="90" r="4"/></g>
+        <g><animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.35;0.4;1" dur="10s" repeatCount="indefinite"/><circle cx="460" cy="249" r="4"/><circle cx="474" cy="249" r="4"/><circle cx="488" cy="249" r="4"/></g>
+        <g><animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.55;0.6;1" dur="10s" repeatCount="indefinite"/><circle cx="657" cy="249" r="4"/><circle cx="671" cy="249" r="4"/><circle cx="685" cy="249" r="4"/></g>
+      </g>
+    </g>
+  </g>
+  <rect x="0.75" y="0.75" width="878.5" height="428.5" rx="25.25" fill="none" stroke="#fff" stroke-opacity="0.1" stroke-width="1.5"/>
+</svg>
