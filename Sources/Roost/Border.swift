@@ -7,6 +7,8 @@ final class BorderWindow {
     private let window: NSWindow
     private let gradient = CAGradientLayer()
     private let ring = CAShapeLayer()
+    private var isVisible = false
+    private var gradientAnimating = false
 
     init() {
         window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
@@ -26,12 +28,12 @@ final class BorderWindow {
     }
 
     /// `frame` is the focused window's frame in accessibility (top-left) coordinates.
-    func show(around frame: CGRect, config: Config) {
+    func show(around frame: CGRect, config: Config, animated: Bool = true) {
         let width = config.borderSize
         // Window corners grew rounder in macOS 26.
         let radius = config.rounding ?? (ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 ? 16 : 10)
         let outer = frame.insetBy(dx: -width, dy: -width)
-        window.setFrame(flipped(outer), display: false)
+        let targetFrame = flipped(outer)
 
         let bounds = CGRect(origin: .zero, size: outer.size)
         let path = CGMutablePath()
@@ -57,8 +59,49 @@ final class BorderWindow {
         ring.frame = bounds
         ring.path = path
         CATransaction.commit()
+
+        if colors.count >= 2 && !gradientAnimating {
+            startGradientFlow(dx: dx, dy: dy)
+        }
+
+        if animated && isVisible && window.frame != targetFrame {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.14
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                window.animator().setFrame(targetFrame, display: false)
+            }
+        } else {
+            window.setFrame(targetFrame, display: false)
+        }
+
+        isVisible = true
         window.orderFrontRegardless()
     }
 
-    func hide() { window.orderOut(nil) }
+    private func startGradientFlow(dx: CGFloat, dy: CGFloat) {
+        gradientAnimating = true
+        let startAnim = CABasicAnimation(keyPath: "startPoint")
+        startAnim.fromValue = CGPoint(x: 0.5 - dx, y: 0.5 - dy)
+        startAnim.toValue = CGPoint(x: 0.5 + dx, y: 0.5 + dy)
+        startAnim.duration = 3.5
+        startAnim.autoreverses = true
+        startAnim.repeatCount = .infinity
+        startAnim.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+
+        let endAnim = CABasicAnimation(keyPath: "endPoint")
+        endAnim.fromValue = CGPoint(x: 0.5 + dx, y: 0.5 + dy)
+        endAnim.toValue = CGPoint(x: 0.5 - dx, y: 0.5 - dy)
+        endAnim.duration = 3.5
+        endAnim.autoreverses = true
+        endAnim.repeatCount = .infinity
+        endAnim.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+
+        gradient.add(startAnim, forKey: "flowStart")
+        gradient.add(endAnim, forKey: "flowEnd")
+    }
+
+    func hide() {
+        isVisible = false
+        window.orderOut(nil)
+    }
 }
