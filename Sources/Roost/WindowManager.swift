@@ -62,7 +62,6 @@ final class WindowManager {
     private var restored: [WindowID: (order: Int, saved: SavedWindow)] = [:]
     private var lastSaved = Data()
     private let border = BorderWindow()
-    private let hud = WorkspaceHUD()
     private let switcher = WindowSwitcherPanel()
     private var ipc: IPCServer?
     private var modDrag: ModMouseDrag?
@@ -124,7 +123,6 @@ final class WindowManager {
         }
         running = false
         border.hide()
-        hud.hide()
         pending?.cancel()
         ipc?.stop()
         ipc = nil
@@ -495,7 +493,6 @@ final class WindowManager {
               (visibleNumbers.contains(window.workspace) || (window.workspace == 0 && scratchpadVisible)),
               workspaces[window.workspace]?.fullscreen != id else {
             border.hide()
-        hud.hide()
             return
         }
         if config.smartGaps, !window.floating, let ws = workspaces[window.workspace] {
@@ -504,7 +501,6 @@ final class WindowManager {
         }
         guard let frame = window.element.frame ?? window.applied else {
             border.hide()
-        hud.hide()
             return
         }
         border.show(around: frame, config: config, animated: dragging == nil)
@@ -731,7 +727,6 @@ final class WindowManager {
         }
         if number != focusedWorkspace {
             previousWorkspace = focusedWorkspace
-            hud.show("Workspace \(number)")
         }
         focusedWorkspace = number
         if focusing {
@@ -801,7 +796,6 @@ final class WindowManager {
         workspace.layout = workspace.layout.next
         applyLayout(force: true)
         refresh()
-        hud.show("Layout: \(workspace.layout.rawValue.capitalized)")
         Log.write("workspace \(focusedWorkspace) layout -> \(workspace.layout.rawValue)")
     }
 

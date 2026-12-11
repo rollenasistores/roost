@@ -7,8 +7,6 @@ final class BorderWindow {
     private let window: NSWindow
     private let gradient = CAGradientLayer()
     private let ring = CAShapeLayer()
-    private var isVisible = false
-    private var gradientAnimating = false
 
     init() {
         window = NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: true)
@@ -60,48 +58,11 @@ final class BorderWindow {
         ring.path = path
         CATransaction.commit()
 
-        if colors.count >= 2 && !gradientAnimating {
-            startGradientFlow(dx: dx, dy: dy)
-        }
-
-        if animated && isVisible && window.frame != targetFrame {
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.14
-                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                window.animator().setFrame(targetFrame, display: false)
-            }
-        } else {
-            window.setFrame(targetFrame, display: false)
-        }
-
-        isVisible = true
+        window.setFrame(targetFrame, display: false)
         window.orderFrontRegardless()
     }
 
-    private func startGradientFlow(dx: CGFloat, dy: CGFloat) {
-        gradientAnimating = true
-        let startAnim = CABasicAnimation(keyPath: "startPoint")
-        startAnim.fromValue = CGPoint(x: 0.5 - dx, y: 0.5 - dy)
-        startAnim.toValue = CGPoint(x: 0.5 + dx, y: 0.5 + dy)
-        startAnim.duration = 3.5
-        startAnim.autoreverses = true
-        startAnim.repeatCount = .infinity
-        startAnim.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-
-        let endAnim = CABasicAnimation(keyPath: "endPoint")
-        endAnim.fromValue = CGPoint(x: 0.5 + dx, y: 0.5 + dy)
-        endAnim.toValue = CGPoint(x: 0.5 - dx, y: 0.5 - dy)
-        endAnim.duration = 3.5
-        endAnim.autoreverses = true
-        endAnim.repeatCount = .infinity
-        endAnim.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-
-        gradient.add(startAnim, forKey: "flowStart")
-        gradient.add(endAnim, forKey: "flowEnd")
-    }
-
     func hide() {
-        isVisible = false
         window.orderOut(nil)
     }
 }
