@@ -14,9 +14,9 @@ if [[ -z "${SIGN_IDENTITY:-}" ]]; then
     SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 fi
 if [[ "$SIGN_IDENTITY" != "-" ]]; then
-    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" --identifier dev.roost.app "$APP"
+    codesign --force --options runtime --timestamp --entitlements Resources/Roost.entitlements --sign "$SIGN_IDENTITY" --identifier dev.roost.app "$APP"
 else
-    codesign --force --sign - --identifier dev.roost.app "$APP"
+    codesign --force --entitlements Resources/Roost.entitlements --sign - --identifier dev.roost.app "$APP"
 fi
 echo "Built $APP (signed with: $SIGN_IDENTITY)"
 if [[ "${1:-}" == "--run" ]]; then
