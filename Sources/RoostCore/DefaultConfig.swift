@@ -6,6 +6,8 @@ public let defaultConfigText = """
 general {
     gaps_in = 5          # each window is inset by this much on the sides it shares with another window
     gaps_out = 10        # distance between the windows and the edge of the screen
+    smart_gaps = true    # no gaps or border when only one window is open on a workspace
+    layout = dwindle     # dwindle, master, or monocle
     border_size = 3      # 0 turns the border off
     col.active_border = rgba(33ccffee) rgba(00ff99ee) 45deg
 }
@@ -41,6 +43,10 @@ bind = $mod CTRL, L, resizeactive, 40 0
 bind = $mod, F, fullscreen,
 bind = $mod, V, togglefloating,
 bind = $mod, S, togglesplit,
+bind = $mod, M, cyclelayout,
+bind = $mod, SPACE, windowswitcher,
+bind = $mod, GRAVE, togglespecialworkspace,
+bind = $mod SHIFT, GRAVE, movetospecialworkspace,
 bind = $mod, Q, killactive,
 bind = $mod, RETURN, exec, open -na Terminal
 

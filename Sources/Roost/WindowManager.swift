@@ -62,6 +62,11 @@ final class WindowManager {
     private var restored: [WindowID: (order: Int, saved: SavedWindow)] = [:]
     private var lastSaved = Data()
     private let border = BorderWindow()
+    private let switcher = WindowSwitcherPanel()
+    private var ipc: IPCServer?
+    /// Windows currently held in the special scratchpad workspace (workspace 0).
+    private var scratchpad: [WindowID] = []
+    private var scratchpadVisible = false
 
     var visibleNumbers: Set<Int> { Set(visible.values) }
     var occupied: [Int] { workspaces.values.filter { !$0.isEmpty }.map(\.number).sorted() }
@@ -72,7 +77,12 @@ final class WindowManager {
         guard !running else { return }
         running = true
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
-        workspaces = Dictionary(uniqueKeysWithValues: (1...Config.workspaceCount).map { ($0, Workspace(number: $0)) })
+        workspaces = Dictionary(uniqueKeysWithValues: (1...Config.workspaceCount).map {
+            let ws = Workspace(number: $0)
+            ws.layout = config.defaultLayout
+            ws.masterRatio = config.masterRatio
+            return ($0, ws)
+        })
         loadState()
 
         let workspaceCenter = NSWorkspace.shared.notificationCenter
@@ -85,7 +95,9 @@ final class WindowManager {
         tokens.append((center, center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.scheduleReconcile() }))
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in self?.mouseUp() }
         // Notifications cover nearly everything; this catches what an app forgot to announce.
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.reconcile() }
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.reconcile() }
+        ipc = IPCServer { [weak self] cmd in self?.handleIPC(cmd) ?? "error: stopped" }
+        ipc?.start()
 
         reconcile()
         restored = [:]
@@ -109,6 +121,10 @@ final class WindowManager {
         running = false
         border.hide()
         pending?.cancel()
+        ipc?.stop()
+        ipc = nil
+        scratchpad = []
+        scratchpadVisible = false
         timer?.invalidate()
         timer = nil
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
@@ -303,6 +319,7 @@ final class WindowManager {
     private func forget(_ id: WindowID) {
         guard let window = windows.removeValue(forKey: id) else { return }
         workspaces[window.workspace]?.remove(id)
+        scratchpad.removeAll { $0 == id }
         if activeFocus == id { activeFocus = nil }
         if dragging == id { dragging = nil }
         Log.write("forgot \(id) \(window.appName)")
@@ -380,17 +397,28 @@ final class WindowManager {
         guard running else { return }
         for display in Display.all {
             guard let number = visible[display.id], let workspace = workspaces[number] else { continue }
-            var frames = workspace.tree.frames(in: display.area, gapsIn: config.gapsIn, gapsOut: config.gapsOut) { [windows] in
+            var frames = workspace.frames(in: display.area, gapsIn: config.gapsIn, gapsOut: config.gapsOut, smartGaps: config.smartGaps) { [windows] in
                 windows[$0]?.present == true
             }
             if let full = workspace.fullscreen, frames[full] != nil { frames[full] = display.area }
             for (id, rect) in frames {
                 guard let window = windows[id], id != dragging else { continue }
                 if force || window.target != rect {
-                    window.element.setFrame(rect, app: window.app)
+                    window.element.setFrame(rect, app: window.app, current: window.applied)
+                    var actual = window.element.frame
+                    // If an app enforces a minimum size larger than its tile, clamp it so it never hangs off-screen.
+                    if let f = actual, f.maxX > display.area.maxX || f.maxY > display.area.maxY {
+                        let clampedX = max(display.area.minX, min(f.minX, display.area.maxX - f.width))
+                        let clampedY = max(display.area.minY, min(f.minY, display.area.maxY - f.height))
+                        window.element.setPosition(CGPoint(x: clampedX, y: clampedY))
+                        actual = window.element.frame
+                    }
                     window.target = rect
-                    window.applied = window.element.frame
+                    window.applied = actual
                 }
+            }
+            if workspace.layout == .monocle, let focused = activeFocus, frames[focused] != nil {
+                windows[focused]?.element.perform(kAXRaiseAction)
             }
         }
     }
@@ -428,9 +456,17 @@ final class WindowManager {
 
     private func updateBorder() {
         guard running, config.borderSize > 0, let id = activeFocus, let window = windows[id],
-              !window.parked, window.present, visibleNumbers.contains(window.workspace),
-              workspaces[window.workspace]?.fullscreen != id,
-              let frame = window.element.frame ?? window.applied else {
+              !window.parked, window.present,
+              (visibleNumbers.contains(window.workspace) || (window.workspace == 0 && scratchpadVisible)),
+              workspaces[window.workspace]?.fullscreen != id else {
+            border.hide()
+            return
+        }
+        if config.smartGaps, !window.floating, let ws = workspaces[window.workspace] {
+            let presentCount = ws.tree.windows.filter { windows[$0]?.present == true }.count
+            if presentCount <= 1 { border.hide(); return }
+        }
+        guard let frame = window.element.frame ?? window.applied else {
             border.hide()
             return
         }
@@ -539,6 +575,11 @@ final class WindowManager {
         case "togglefloating": toggleFloating()
         case "fullscreen": toggleFullscreen()
         case "togglesplit": toggleSplit()
+        case "cyclelayout": cycleLayout()
+        case "togglespecialworkspace": toggleSpecialWorkspace()
+        case "movetospecialworkspace": moveToSpecialWorkspace()
+        case "windowswitcher": openWindowSwitcher()
+        case "moveworkspacetomonitor": moveWorkspaceToMonitor(argument)
         case "killactive": current?.element.element(kAXCloseButtonAttribute)?.perform(kAXPressAction)
         case "cyclenext": cycle(backwards: argument.lowercased().hasPrefix("prev"))
         case "exec": run(argument)
@@ -624,7 +665,8 @@ final class WindowManager {
         guard let workspace = workspaces[number] else { return }
         if !visibleNumbers.contains(number) {
             let displays = Display.all
-            guard let display = displays.first(where: { visible[$0.id] == focusedWorkspace }) ?? displays.first else { return }
+            let pinnedDisplay: Display? = config.workspaceMonitors[number].flatMap { idx in idx < displays.count ? displays[idx] : nil }
+            guard let display = pinnedDisplay ?? displays.first(where: { visible[$0.id] == focusedWorkspace }) ?? displays.first else { return }
             let old = visible[display.id]
             visible[display.id] = number
             suppressFocusUntil = Date().addingTimeInterval(0.3)
@@ -693,6 +735,132 @@ final class WindowManager {
         workspace.tree.toggleSplit(of: window.id)
         applyLayout(force: false)
         refresh()
+    }
+
+    private func cycleLayout() {
+        guard let workspace = workspaces[focusedWorkspace] else { return }
+        workspace.layout = workspace.layout.next
+        applyLayout(force: true)
+        refresh()
+        Log.write("workspace \(focusedWorkspace) layout -> \(workspace.layout.rawValue)")
+    }
+
+    private func toggleSpecialWorkspace() {
+        let displays = Display.all
+        guard let display = displays.first(where: { visible[$0.id] == focusedWorkspace }) ?? displays.first else { return }
+        scratchpad.removeAll { windows[$0] == nil }
+        guard !scratchpad.isEmpty else { return }
+        scratchpadVisible.toggle()
+        if scratchpadVisible {
+            let area = display.area
+            let frame = CGRect(x: area.minX + area.width * 0.15, y: area.minY + area.height * 0.12,
+                               width: area.width * 0.70, height: area.height * 0.76).integral
+            for id in scratchpad {
+                guard let win = windows[id] else { continue }
+                win.parked = false
+                win.element.setFrame(frame, app: win.app)
+                win.floatFrame = frame
+            }
+            if let top = scratchpad.last { focus(top) }
+        } else {
+            for id in scratchpad {
+                if let win = windows[id] { park(win, on: display) }
+            }
+            if let ws = workspaces[focusedWorkspace], let next = firstPresent(in: ws) { focus(next) }
+        }
+        refresh()
+    }
+
+    private func moveToSpecialWorkspace() {
+        guard let window = current else { return }
+        if window.workspace == 0 {
+            scratchpad.removeAll { $0 == window.id }
+            window.workspace = focusedWorkspace
+            window.floating = false
+            window.target = nil
+            if let ws = workspaces[focusedWorkspace] {
+                ws.tree.insert(window.id, beside: insertionTarget(in: ws), ratio: config.splitRatio)
+                ws.lastFocused = window.id
+            }
+            applyLayout(force: false)
+            refresh()
+            return
+        }
+        workspaces[window.workspace]?.remove(window.id)
+        window.workspace = 0
+        window.floating = true
+        window.target = nil
+        scratchpad.append(window.id)
+        if !scratchpadVisible {
+            park(window, on: display(showing: focusedWorkspace) ?? Display.all.first)
+            if let ws = workspaces[focusedWorkspace], let next = firstPresent(in: ws) { focus(next) }
+        }
+        applyLayout(force: false)
+        refresh()
+    }
+
+    private func openWindowSwitcher() {
+        let entries: [SwitcherEntry] = windows.values
+            .sorted { ($0.workspace, $0.appName) < ($1.workspace, $1.appName) }
+            .map { win in
+                let title = win.element.string(kAXTitleAttribute) ?? ""
+                let label = win.workspace == 0 ? "Scratchpad" : "WS \(win.workspace)"
+                let icon = NSRunningApplication(processIdentifier: win.pid)?.icon
+                return SwitcherEntry(id: win.id, appName: win.appName, title: title, workspaceLabel: label, icon: icon)
+            }
+        switcher.show(entries: entries) { [weak self] id in
+            guard let self, let win = self.windows[id] else { return }
+            if win.workspace == 0 {
+                if !self.scratchpadVisible { self.toggleSpecialWorkspace() }
+                self.focus(id)
+            } else {
+                self.switchTo(win.workspace, focusing: false)
+                self.focus(id)
+            }
+            self.refresh()
+        }
+    }
+
+    private func moveWorkspaceToMonitor(_ argument: String) {
+        let displays = Display.all
+        guard displays.count > 1,
+              let currentDisplayIdx = displays.firstIndex(where: { visible[$0.id] == focusedWorkspace }) else { return }
+        let targetIdx: Int
+        if let idx = Int(argument.trimmingCharacters(in: .whitespaces)), idx >= 0, idx < displays.count {
+            targetIdx = idx
+        } else {
+            targetIdx = (currentDisplayIdx + 1) % displays.count
+        }
+        guard targetIdx != currentDisplayIdx else { return }
+        let curDisp = displays[currentDisplayIdx]
+        let tgtDisp = displays[targetIdx]
+        let curWs = focusedWorkspace
+        let tgtWs = visible[tgtDisp.id]
+        visible[tgtDisp.id] = curWs
+        if let tgtWs { visible[curDisp.id] = tgtWs }
+        applyLayout(force: true)
+        refresh()
+    }
+
+    private func handleIPC(_ command: String) -> String {
+        let parts = command.split(separator: " ", maxSplits: 1).map(String.init)
+        guard let verb = parts.first?.lowercased() else { return "error: empty command" }
+        let arg = parts.count > 1 ? parts[1] : ""
+        switch verb {
+        case "workspaces":
+            return workspaces.keys.sorted().compactMap { n -> String? in
+                guard let ws = workspaces[n], !ws.isEmpty || n == focusedWorkspace else { return nil }
+                return "\(n == focusedWorkspace ? "*" : " ") \(n) [\(ws.layout.rawValue)] (\(ws.allWindows.count) windows)"
+            }.joined(separator: "\n")
+        case "windows":
+            return windows.values.sorted { ($0.workspace, $0.id) < ($1.workspace, $1.id) }.map { win in
+                let ws = win.workspace == 0 ? "scratchpad" : "ws:\(win.workspace)"
+                return "\(win.id)\t\(ws)\t\(win.appName)\t\(win.element.string(kAXTitleAttribute) ?? "")"
+            }.joined(separator: "\n")
+        default:
+            dispatch(verb, arg)
+            return "ok"
+        }
     }
 
     private func cycle(backwards: Bool) {

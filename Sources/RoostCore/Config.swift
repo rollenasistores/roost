@@ -44,16 +44,21 @@ public struct Config: Equatable {
     public static let dispatchers: Set<String> = [
         "movefocus", "movewindow", "swapwindow", "resizeactive", "workspace", "movetoworkspace",
         "movetoworkspacesilent", "togglefloating", "fullscreen", "togglesplit", "killactive", "cyclenext", "exec",
+        "togglespecialworkspace", "movetospecialworkspace", "cyclelayout", "windowswitcher", "moveworkspacetomonitor",
     ]
 
     public var gapsIn: CGFloat = 5
     public var gapsOut: CGFloat = 10
+    public var smartGaps: Bool = false
     public var borderSize: CGFloat = 3
     public var borderColors: [RGBA] = [RGBA(red: 0.2, green: 0.8, blue: 1, alpha: 0.93), RGBA(red: 0, green: 1, blue: 0.6, alpha: 0.93)]
     public var borderAngle: CGFloat = 45
     /// Corner radius of the border. Nil means "match this version of macOS".
     public var rounding: CGFloat?
     public var splitRatio: CGFloat = 0.5
+    public var masterRatio: CGFloat = 0.6
+    public var defaultLayout: LayoutMode = .dwindle
+    public var workspaceMonitors: [Int: Int] = [:]
     public var bindings: [Binding] = []
     public var rules: [WindowRule] = []
     public var execOnce: [String] = []
@@ -108,6 +113,24 @@ public struct Config: Equatable {
             switch key.lowercased() {
             case "gaps_in": if let n = number(0...200) { config.gapsIn = n }
             case "gaps_out": if let n = number(0...400) { config.gapsOut = n }
+            case "smart_gaps":
+                let v = value.lowercased()
+                if v == "true" || v == "1" || v == "yes" { config.smartGaps = true }
+                else if v == "false" || v == "0" || v == "no" { config.smartGaps = false }
+                else { config.errors.append("line \(lineNo): smart_gaps needs true or false") }
+            case "layout":
+                if let mode = LayoutMode(rawValue: value.lowercased()) { config.defaultLayout = mode }
+                else { config.errors.append("line \(lineNo): layout must be dwindle, master or monocle") }
+            case "master_ratio":
+                if let parsed = Double(value), (0.2...0.85).contains(parsed) { config.masterRatio = CGFloat(parsed) }
+                else { config.errors.append("line \(lineNo): master_ratio needs a number from 0.2 to 0.85") }
+            case "workspace_monitor":
+                let parts = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                if parts.count == 2, let ws = Int(parts[0]), (1...workspaceCount).contains(ws), let mon = Int(parts[1]), mon >= 0 {
+                    config.workspaceMonitors[ws] = mon
+                } else {
+                    config.errors.append("line \(lineNo): workspace_monitor needs \"workspace, monitor_index\" (e.g. 1, 0)")
+                }
             case "border_size": if let n = number(0...40) { config.borderSize = n }
             case "rounding": if let n = number(0...60) { config.rounding = n }
             case "split_ratio":

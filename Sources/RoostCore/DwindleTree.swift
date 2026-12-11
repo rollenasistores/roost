@@ -192,10 +192,26 @@ public final class DwindleTree {
     }
 }
 
+public enum LayoutMode: String, Codable, Equatable {
+    case dwindle
+    case master
+    case monocle
+
+    public var next: LayoutMode {
+        switch self {
+        case .dwindle: return .master
+        case .master: return .monocle
+        case .monocle: return .dwindle
+        }
+    }
+}
+
 public final class Workspace {
     public let number: Int
     public let tree = DwindleTree()
     public var floating: [WindowID] = []
+    public var layout: LayoutMode = .dwindle
+    public var masterRatio: CGFloat = 0.6
     /// The window that currently fills the whole screen area, if any.
     public var fullscreen: WindowID?
     public var lastFocused: WindowID?
@@ -210,5 +226,55 @@ public final class Workspace {
         floating.removeAll { $0 == id }
         if fullscreen == id { fullscreen = nil }
         if lastFocused == id { lastFocused = nil }
+    }
+
+    /// Computes tiled frames according to the workspace's active layout mode and smartGaps setting.
+    public func frames(in area: CGRect, gapsIn: CGFloat, gapsOut: CGFloat, smartGaps: Bool = false, present: (WindowID) -> Bool = { _ in true }) -> [WindowID: CGRect] {
+        let visibleTiled = tree.windows.filter(present)
+        guard !visibleTiled.isEmpty else { return [:] }
+        let single = visibleTiled.count == 1
+        let gIn: CGFloat = (smartGaps && single) ? 0 : gapsIn
+        let gOut: CGFloat = (smartGaps && single) ? 0 : gapsOut
+
+        switch layout {
+        case .dwindle:
+            return tree.frames(in: area, gapsIn: gIn, gapsOut: gOut, present: present)
+        case .monocle:
+            let inset = CGRect(x: area.minX + gOut, y: area.minY + gOut,
+                               width: max(1, area.width - gOut * 2), height: max(1, area.height - gOut * 2))
+            return Dictionary(uniqueKeysWithValues: visibleTiled.map { ($0, inset) })
+        case .master:
+            if single {
+                let inset = CGRect(x: area.minX + gOut, y: area.minY + gOut,
+                                   width: max(1, area.width - gOut * 2), height: max(1, area.height - gOut * 2))
+                return [visibleTiled[0]: inset]
+            }
+            let ratio = min(max(masterRatio, 0.2), 0.85)
+            let masterW = (area.width * ratio).rounded()
+            let stackW = area.width - masterW
+            var out: [WindowID: CGRect] = [:]
+            out[visibleTiled[0]] = CGRect(
+                x: area.minX + gOut,
+                y: area.minY + gOut,
+                width: max(1, masterW - gOut - gIn),
+                height: max(1, area.height - gOut * 2)
+            )
+            let stack = Array(visibleTiled.dropFirst())
+            let count = CGFloat(stack.count)
+            let slotH = (area.height / count).rounded()
+            for (i, id) in stack.enumerated() {
+                let y = area.minY + CGFloat(i) * slotH
+                let h = (i == stack.count - 1) ? (area.maxY - y) : slotH
+                let top = i == 0 ? gOut : gIn
+                let bottom = i == stack.count - 1 ? gOut : gIn
+                out[id] = CGRect(
+                    x: area.minX + masterW + gIn,
+                    y: y + top,
+                    width: max(1, stackW - gIn - gOut),
+                    height: max(1, h - top - bottom)
+                )
+            }
+            return out
+        }
     }
 }

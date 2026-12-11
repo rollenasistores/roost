@@ -131,7 +131,7 @@ do {
     expect(config.errors.isEmpty, "the default config has no errors: \(config.errors)")
     expect(config.gapsIn == 5 && config.gapsOut == 10 && config.borderSize == 3, "general settings are read from a block")
     expect(config.borderColors.count == 2 && config.borderAngle == 45, "a gradient border has two colours and an angle")
-    expect(config.bindings.count == 38, "the default config has 38 bindings (found \(config.bindings.count))")
+    expect(config.bindings.count == 42, "the default config has 42 bindings (found \(config.bindings.count))")
     let first = config.bindings[0]
     expect(first.modifiers == .option && first.keyCode == 4 && first.dispatcher == "movefocus" && first.argument == "l", "$mod expands to ALT")
     expect(config.bindings.contains { $0.dispatcher == "exec" && $0.argument == "open -na Terminal" }, "exec keeps its whole command")

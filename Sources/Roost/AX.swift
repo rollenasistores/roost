@@ -59,14 +59,25 @@ extension AXUIElement {
         if let value = AXValueCreate(.cgSize, &size) { set(kAXSizeAttribute, value) }
     }
 
-    /// Size, then position, then size again: macOS clips the first size to what fits on screen at the old position.
-    func setFrame(_ rect: CGRect, app: AXUIElement) {
+    /// Moves and/or resizes only what actually changed, avoiding redundant synchronous AX IPC calls.
+    func setFrame(_ rect: CGRect, app: AXUIElement, current: CGRect? = nil) {
+        let cur = current ?? frame
+        let posChanged = cur.map { abs($0.origin.x - rect.origin.x) > 1 || abs($0.origin.y - rect.origin.y) > 1 } ?? true
+        let sizeChanged = cur.map { abs($0.width - rect.width) > 1 || abs($0.height - rect.height) > 1 } ?? true
+        guard posChanged || sizeChanged else { return }
+
         // Apps with this flag on (it is set for assistive tools) animate every change, which makes tiling crawl.
         let enhanced = app.bool("AXEnhancedUserInterface") == true
         if enhanced { app.set("AXEnhancedUserInterface", kCFBooleanFalse) }
-        setSize(rect.size)
-        setPosition(rect.origin)
-        setSize(rect.size)
+        if sizeChanged && posChanged {
+            setSize(rect.size)
+            setPosition(rect.origin)
+            setSize(rect.size)
+        } else if posChanged {
+            setPosition(rect.origin)
+        } else if sizeChanged {
+            setSize(rect.size)
+        }
         if enhanced { app.set("AXEnhancedUserInterface", kCFBooleanTrue) }
     }
 

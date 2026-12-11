@@ -8,6 +8,7 @@ let package = Package(
         // Layout and config logic with no dependency on the window server, so it can be checked from the command line.
         .target(name: "RoostCore", path: "Sources/RoostCore"),
         .executableTarget(name: "Roost", dependencies: ["RoostCore"], path: "Sources/Roost"),
+        .executableTarget(name: "RoostCtl", path: "Sources/RoostCtl"),
         .executableTarget(name: "RoostCheck", dependencies: ["RoostCore"], path: "Sources/RoostCheck"),
     ]
 )
