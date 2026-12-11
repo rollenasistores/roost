@@ -44,7 +44,7 @@ public struct Config: Equatable {
     public static let dispatchers: Set<String> = [
         "movefocus", "movewindow", "swapwindow", "resizeactive", "workspace", "movetoworkspace",
         "movetoworkspacesilent", "togglefloating", "fullscreen", "togglesplit", "killactive", "cyclenext", "exec",
-        "togglespecialworkspace", "movetospecialworkspace", "cyclelayout", "windowswitcher", "moveworkspacetomonitor",
+        "togglespecialworkspace", "movetospecialworkspace", "cyclelayout", "windowswitcher", "moveworkspacetomonitor", "spotlight",
     ]
 
     public var gapsIn: CGFloat = 5

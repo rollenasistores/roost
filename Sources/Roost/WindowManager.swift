@@ -411,7 +411,7 @@ final class WindowManager {
             for (id, rect) in frames {
                 guard let window = windows[id], id != dragging else { continue }
                 if force || window.target != rect {
-                    window.element.setFrame(rect, app: window.app, current: window.applied)
+                    window.element.setFrame(rect, app: window.app, current: force ? nil : (window.target == nil ? nil : window.applied))
                     var actual = window.element.frame
                     // If an app enforces a minimum size larger than its tile, clamp it so it never hangs off-screen.
                     if let f = actual, f.maxX > display.area.maxX || f.maxY > display.area.maxY {
@@ -616,6 +616,7 @@ final class WindowManager {
         case "togglespecialworkspace": toggleSpecialWorkspace()
         case "movetospecialworkspace": moveToSpecialWorkspace()
         case "windowswitcher": openWindowSwitcher()
+        case "spotlight": openSpotlight()
         case "moveworkspacetomonitor": moveWorkspaceToMonitor(argument)
         case "killactive": current?.element.element(kAXCloseButtonAttribute)?.perform(kAXPressAction)
         case "cyclenext": cycle(backwards: argument.lowercased().hasPrefix("prev"))
@@ -744,12 +745,15 @@ final class WindowManager {
             workspace.floating.removeAll { $0 == window.id }
             window.floating = false
             window.target = nil
+            window.applied = nil
             workspace.tree.insert(window.id, beside: insertionTarget(in: workspace), ratio: config.splitRatio)
             workspace.fullscreen = nil
         } else {
             workspace.tree.remove(window.id)
             if workspace.fullscreen == window.id { workspace.fullscreen = nil }
             window.floating = true
+            window.target = nil
+            window.applied = nil
             workspace.floating.append(window.id)
             if let area = display(showing: window.workspace)?.area {
                 let frame = CGRect(x: area.minX + area.width * 0.2, y: area.minY + area.height * 0.15, width: area.width * 0.6, height: area.height * 0.7).integral
@@ -838,6 +842,16 @@ final class WindowManager {
         }
         applyLayout(force: false)
         refresh()
+    }
+
+    private func openSpotlight() {
+        let src = CGEventSource(stateID: .hidSystemState)
+        let down = CGEvent(keyboardEventSource: src, virtualKey: 49, keyDown: true)
+        let up = CGEvent(keyboardEventSource: src, virtualKey: 49, keyDown: false)
+        down?.flags = .maskCommand
+        up?.flags = .maskCommand
+        down?.post(tap: .cghidEventTap)
+        up?.post(tap: .cghidEventTap)
     }
 
     private func openWindowSwitcher() {
