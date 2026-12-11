@@ -6,12 +6,13 @@
 
 Roost arranges your windows for you. Open a window and it takes half of the space of the one you were in; close it and the space goes back. You move between windows and workspaces from the keyboard, and the config file reads like `hyprland.conf`.
 
-- **Dwindle layout.** Each new window splits the focused one along its longer side.
-- **Ten workspaces.** Switching is instant, with none of the slide animation of macOS Spaces.
-- **Keyboard first.** Focus, swap, resize, float, fullscreen and close without touching the mouse.
-- **Mouse too.** Drop a window on another to swap them. Drag an edge to move the split.
-- **Gaps and a gradient border** around the focused window.
-- **A plain text config** that is applied again every time you save it.
+- **Three layouts (`ALT + M`).** Dwindle, Master-Stack, and Monocle — with smart gaps when only one window is open.
+- **Ten workspaces + Scratchpad.** Switching is instant with an animated HUD, plus a floating scratchpad (`ALT + U`) accessible from anywhere.
+- **Keyboard & mouse first.** Focus, swap, resize, float, fullscreen, fuzzy window switcher, and Hyprland-style **`ALT` + Left/Right Drag** anywhere on a window to move or resize.
+- **Animated flowing gradient border** that slides smoothly to the focused window.
+- **Plain text config + `roostctl` CLI** that reloads on save and scripts over a local Unix socket.
+
+👉 **New to Roost?** Read the full [User Guide & Tutorials](docs/GUIDE.md) (including a ready-to-use JaKooLit preset, `roostctl` examples, and troubleshooting).
 
 ## What it cannot do
 
@@ -27,7 +28,9 @@ Roost is new (0.1.0). The layout and the config parser have automated checks; th
 
 ## Install
 
-You need macOS 13 or later and the Xcode Command Line Tools (`xcode-select --install`).
+Download the signed and notarized **Roost.zip** from [GitHub Releases](https://github.com/rollenasistores/roost/releases/latest), unzip it into `/Applications`, and open **Roost.app**.
+
+Or build from source (macOS 13+ and Xcode Command Line Tools):
 
 ```bash
 git clone https://github.com/rollenasistores/roost.git
@@ -35,9 +38,7 @@ cd roost
 scripts/build.sh --run
 ```
 
-The app is built into `build/Roost.app`. On first launch macOS asks for **Accessibility** access (System Settings › Privacy & Security › Accessibility). Roost starts tiling the moment you turn it on.
-
-The build is signed ad hoc, so macOS treats every rebuild as a new app: after rebuilding, remove Roost from the Accessibility list and add it again.
+On first launch macOS asks for **Accessibility** access (System Settings › Privacy & Security › Accessibility). Roost starts tiling the moment you turn it on.
 
 ## Shortcuts
 
