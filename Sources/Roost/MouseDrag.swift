@@ -68,12 +68,12 @@ final class ModMouseDrag {
 
         guard let manager, manager.running else { return Unmanaged.passUnretained(event) }
         let flags = event.flags
-        let cmdHeld = flags.contains(.maskCommand) && !flags.contains(.maskControl) && !flags.contains(.maskAlternate)
+        let modHeld = flags.contains(.maskAlternate) && !flags.contains(.maskControl) && !flags.contains(.maskCommand)
 
         switch type {
-        case .leftMouseDown where cmdHeld:
+        case .leftMouseDown where modHeld:
             return beginDrag(mode: .move, event: event, manager: manager)
-        case .rightMouseDown where cmdHeld:
+        case .rightMouseDown where modHeld:
             return beginDrag(mode: .resize, event: event, manager: manager)
         case .leftMouseDragged where activeMode == .move:
             continueDrag(event: event, manager: manager)
