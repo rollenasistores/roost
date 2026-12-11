@@ -106,11 +106,23 @@ final class WindowSwitcherPanel: NSPanel, NSTextFieldDelegate, NSTableViewDataSo
 
         if let screen = NSScreen.main {
             let f = screen.visibleFrame
-            setFrameOrigin(NSPoint(x: f.midX - frame.width / 2, y: f.midY - frame.height / 2 + 60))
+            let target = NSPoint(x: (f.midX - frame.width / 2).rounded(), y: (f.midY - frame.height / 2 + 60).rounded())
+            setFrameOrigin(NSPoint(x: target.x, y: target.y - 10))
+            alphaValue = 0
+            makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            makeFirstResponder(searchField)
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.14
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                animator().alphaValue = 1
+                animator().setFrameOrigin(target)
+            }
+        } else {
+            makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            makeFirstResponder(searchField)
         }
-        makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        makeFirstResponder(searchField)
     }
 
     func controlTextDidChange(_ obj: Notification) {
