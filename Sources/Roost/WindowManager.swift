@@ -95,8 +95,8 @@ final class WindowManager {
         let center = NotificationCenter.default
         tokens.append((center, center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.scheduleReconcile() }))
         mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in self?.mouseUp() }
-        // Notifications cover nearly everything; this catches what an app forgot to announce.
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.reconcile() }
+        // Notifications cover nearly everything; this rare fallback catches what an app forgot to announce.
+        timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in self?.reconcile() }
         ipc = IPCServer { [weak self] cmd in self?.handleIPC(cmd) ?? "error: stopped" }
         ipc?.start()
         modDrag = ModMouseDrag(manager: self)
@@ -156,7 +156,7 @@ final class WindowManager {
         }
     }
 
-    func scheduleReconcile(after delay: TimeInterval = 0.03) {
+    func scheduleReconcile(after delay: TimeInterval = 0.08) {
         pending?.cancel()
         let work = DispatchWorkItem { [weak self] in self?.reconcile() }
         pending = work
@@ -459,6 +459,11 @@ final class WindowManager {
         onChange?()
     }
 
+    func updateBorderFrame(_ frame: CGRect) {
+        guard running, config.borderSize > 0 else { return }
+        border.show(around: frame, config: config, animated: false)
+    }
+
     func updateBorderNow() { updateBorder() }
 
     func windowAt(point: CGPoint) -> ManagedWindow? {
@@ -509,8 +514,8 @@ final class WindowManager {
     // MARK: Dragging with the mouse
 
     private func geometryChanged(_ element: AXUIElement) {
-        guard let id = element.windowID, let window = windows[id], !window.parked else { return }
-        if dragging == nil, !window.floating, window.target != nil, NSEvent.pressedMouseButtons & 1 == 1,
+        guard dragging == nil, let id = element.windowID, let window = windows[id], !window.parked else { return }
+        if !window.floating, window.target != nil, NSEvent.pressedMouseButtons & 1 == 1,
            visibleNumbers.contains(window.workspace) {
             dragging = id
         }

@@ -112,17 +112,16 @@ final class ModMouseDrag {
         case .move:
             let nextOrigin = CGPoint(x: (startFrame.origin.x + dx).rounded(), y: (startFrame.origin.y + dy).rounded())
             window.element.setPosition(nextOrigin)
-            if window.floating {
-                window.floatFrame = CGRect(origin: nextOrigin, size: startFrame.size)
-            }
+            let nextFrame = CGRect(origin: nextOrigin, size: startFrame.size)
+            if window.floating { window.floatFrame = nextFrame }
+            manager.updateBorderFrame(nextFrame)
         case .resize:
             let nextSize = CGSize(width: max(200, (startFrame.width + dx).rounded()), height: max(120, (startFrame.height + dy).rounded()))
             window.element.setSize(nextSize)
-            if window.floating {
-                window.floatFrame = CGRect(origin: startFrame.origin, size: nextSize)
-            }
+            let nextFrame = CGRect(origin: startFrame.origin, size: nextSize)
+            if window.floating { window.floatFrame = nextFrame }
+            manager.updateBorderFrame(nextFrame)
         }
-        manager.updateBorderNow()
     }
 
     private func endDrag(event: CGEvent, manager: WindowManager) {
