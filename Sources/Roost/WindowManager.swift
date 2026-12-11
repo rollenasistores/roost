@@ -537,11 +537,19 @@ final class WindowManager {
         let moved = abs(now.minX - before.minX) > slack || abs(now.minY - before.minY) > slack
         guard resized || moved else { return }
         if resized {
-            let present: (WindowID) -> Bool = { [windows] in windows[$0]?.present == true }
-            if abs(now.minX - before.minX) > slack { workspace.tree.moveEdge(of: id, edge: .left, by: now.minX - before.minX, present: present) }
-            if abs(now.maxX - before.maxX) > slack { workspace.tree.moveEdge(of: id, edge: .right, by: now.maxX - before.maxX, present: present) }
-            if abs(now.minY - before.minY) > slack { workspace.tree.moveEdge(of: id, edge: .up, by: now.minY - before.minY, present: present) }
-            if abs(now.maxY - before.maxY) > slack { workspace.tree.moveEdge(of: id, edge: .down, by: now.maxY - before.maxY, present: present) }
+            if workspace.layout == .master, let area = display(showing: window.workspace)?.area, area.width > 0 {
+                let isMaster = workspace.tree.windows.first(where: { windows[$0]?.present == true }) == id
+                let delta = isMaster ? (now.maxX - before.maxX) : (now.minX - before.minX)
+                if abs(delta) > slack {
+                    workspace.masterRatio = min(max(workspace.masterRatio + delta / area.width, 0.2), 0.85)
+                }
+            } else {
+                let present: (WindowID) -> Bool = { [windows] in windows[$0]?.present == true }
+                if abs(now.minX - before.minX) > slack { workspace.tree.moveEdge(of: id, edge: .left, by: now.minX - before.minX, present: present) }
+                if abs(now.maxX - before.maxX) > slack { workspace.tree.moveEdge(of: id, edge: .right, by: now.maxX - before.maxX, present: present) }
+                if abs(now.minY - before.minY) > slack { workspace.tree.moveEdge(of: id, edge: .up, by: now.minY - before.minY, present: present) }
+                if abs(now.maxY - before.maxY) > slack { workspace.tree.moveEdge(of: id, edge: .down, by: now.maxY - before.maxY, present: present) }
+            }
         } else {
             let mouse = NSEvent.mouseLocation
             let point = CGPoint(x: mouse.x, y: Display.primaryHeight - mouse.y)
@@ -685,6 +693,13 @@ final class WindowManager {
         if window.floating {
             guard let frame = window.element.frame else { return }
             window.element.setSize(CGSize(width: max(120, frame.width + dx), height: max(80, frame.height + dy)))
+        } else if workspace.layout == .master, let area = display(showing: window.workspace)?.area, area.width > 0 {
+            if dx != 0 {
+                let isMaster = workspace.tree.windows.first(where: { windows[$0]?.present == true }) == window.id
+                let signed = isMaster ? dx : -dx
+                workspace.masterRatio = min(max(workspace.masterRatio + signed / area.width, 0.2), 0.85)
+                applyLayout(force: false)
+            }
         } else {
             let present: (WindowID) -> Bool = { [windows] in windows[$0]?.present == true }
             // Grow towards the right and bottom; a window against that edge grows the other way instead.
