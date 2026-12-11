@@ -64,6 +64,7 @@ final class WindowManager {
     private let border = BorderWindow()
     private let switcher = WindowSwitcherPanel()
     private var ipc: IPCServer?
+    private var modDrag: ModMouseDrag?
     /// Windows currently held in the special scratchpad workspace (workspace 0).
     private var scratchpad: [WindowID] = []
     private var scratchpadVisible = false
@@ -98,6 +99,8 @@ final class WindowManager {
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.reconcile() }
         ipc = IPCServer { [weak self] cmd in self?.handleIPC(cmd) ?? "error: stopped" }
         ipc?.start()
+        modDrag = ModMouseDrag(manager: self)
+        modDrag?.start()
 
         reconcile()
         restored = [:]
@@ -123,6 +126,8 @@ final class WindowManager {
         pending?.cancel()
         ipc?.stop()
         ipc = nil
+        modDrag?.stop()
+        modDrag = nil
         scratchpad = []
         scratchpadVisible = false
         timer?.invalidate()
@@ -452,6 +457,34 @@ final class WindowManager {
         updateBorder()
         saveState()
         onChange?()
+    }
+
+    func updateBorderNow() { updateBorder() }
+
+    func windowAt(point: CGPoint) -> ManagedWindow? {
+        // Prefer floating/scratchpad windows on top, then visible tiled windows.
+        let candidates = windows.values.filter {
+            !$0.parked && $0.present && (visibleNumbers.contains($0.workspace) || ($0.workspace == 0 && scratchpadVisible))
+        }
+        if let hit = candidates.first(where: { $0.floating && ($0.element.frame ?? $0.floatFrame)?.contains(point) == true }) {
+            return hit
+        }
+        return candidates.first(where: { !$0.floating && ($0.target ?? $0.applied ?? $0.element.frame)?.contains(point) == true })
+    }
+
+    func beginModDrag(_ window: ManagedWindow) {
+        dragging = window.id
+        focus(window.id)
+    }
+
+    func endModDrag(_ window: ManagedWindow, wasResize: Bool) {
+        if window.floating {
+            dragging = nil
+            window.floatFrame = window.element.frame
+            refresh()
+        } else {
+            finishDrag(window.id)
+        }
     }
 
     private func updateBorder() {
