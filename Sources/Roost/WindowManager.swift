@@ -77,7 +77,7 @@ final class WindowManager {
     func start() {
         guard !running else { return }
         running = true
-        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1)
+        AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.15)
         workspaces = Dictionary(uniqueKeysWithValues: (1...Config.workspaceCount).map {
             let ws = Workspace(number: $0)
             ws.layout = config.defaultLayout
