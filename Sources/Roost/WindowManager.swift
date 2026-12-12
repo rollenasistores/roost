@@ -747,7 +747,10 @@ final class WindowManager {
         if !visibleNumbers.contains(number) {
             let displays = Display.all
             let pinnedDisplay: Display? = config.workspaceMonitors[number].flatMap { idx in idx < displays.count ? displays[idx] : nil }
-            guard let display = pinnedDisplay ?? displays.first(where: { visible[$0.id] == focusedWorkspace }) ?? displays.first else { return }
+            let mouse = NSEvent.mouseLocation
+            let mousePoint = CGPoint(x: mouse.x, y: Display.primaryHeight - mouse.y)
+            let mouseDisplay = displays.first { $0.full.contains(mousePoint) }
+            guard let display = pinnedDisplay ?? mouseDisplay ?? displays.first(where: { visible[$0.id] == focusedWorkspace }) ?? displays.first else { return }
             let old = visible[display.id]
             visible[display.id] = number
             suppressFocusUntil = Date().addingTimeInterval(0.3)
