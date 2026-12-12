@@ -157,10 +157,14 @@ struct Display {
     /// screen, so that all but one point of it is off screen. macOS does not let apps hide each other's windows.
     func parkingPoint(for size: CGSize, others: [Display]) -> CGPoint {
         let right = CGPoint(x: full.maxX - 1, y: full.maxY - 1)
-        let neighbourOnRight = others.contains { $0.id != id && $0.full.insetBy(dx: -2, dy: -2).contains(CGPoint(x: full.maxX + 1, y: full.maxY - 1)) }
-        let neighbourBelow = others.contains { $0.id != id && $0.full.insetBy(dx: -2, dy: -2).contains(CGPoint(x: full.maxX - 1, y: full.maxY + 1)) }
+        let neighbourOnRight = others.contains { $0.id != id && $0.full.minX >= full.maxX - 4 && $0.full.minX <= full.maxX + 4 }
+        let neighbourBelow = others.contains { $0.id != id && $0.full.minY >= full.maxY - 4 && $0.full.minY <= full.maxY + 4 }
         if !neighbourOnRight && !neighbourBelow { return right }
-        return CGPoint(x: full.minX - size.width + 1, y: full.maxY - 1)
+        let neighbourOnLeft = others.contains { $0.id != id && $0.full.maxX >= full.minX - 4 && $0.full.maxX <= full.minX + 4 }
+        if !neighbourOnLeft && !neighbourBelow {
+            return CGPoint(x: full.minX - size.width + 1, y: full.maxY - 1)
+        }
+        return CGPoint(x: full.maxX - 1, y: full.maxY - 1)
     }
 }
 
