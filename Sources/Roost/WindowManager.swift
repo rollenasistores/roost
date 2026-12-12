@@ -483,13 +483,43 @@ final class WindowManager {
     }
 
     func endModDrag(_ window: ManagedWindow, wasResize: Bool) {
+        let mouse = NSEvent.mouseLocation
+        let point = CGPoint(x: mouse.x, y: Display.primaryHeight - mouse.y)
+
         if window.floating {
             dragging = nil
             window.floatFrame = window.element.frame
+            if !wasResize, let targetDisplay = display(at: point),
+               let number = visible[targetDisplay.id], number != window.workspace, window.workspace != 0 {
+                workspaces[window.workspace]?.remove(window.id)
+                window.workspace = number
+                workspaces[number]?.floating.append(window.id)
+                workspaces[number]?.lastFocused = window.id
+                focusedWorkspace = number
+            }
             refresh()
-        } else {
-            finishDrag(window.id)
+            return
         }
+
+        if wasResize {
+            finishDrag(window.id)
+            return
+        }
+
+        // Move drag on a tiled window: never misclassify monitor-crossing size clamping as a resize.
+        dragging = nil
+        if let other = windows.values.first(where: {
+            $0.id != window.id && !$0.floating && !$0.parked && $0.present && visibleNumbers.contains($0.workspace) && $0.target?.contains(point) == true
+        }) {
+            swap(window, other)
+        } else if let targetDisplay = display(at: point),
+                  let number = visible[targetDisplay.id], number != window.workspace {
+            move(window, to: number, parkIfHidden: false)
+            window.applied = nil
+            focusedWorkspace = number
+        }
+        applyLayout(force: true)
+        refresh()
     }
 
     private func updateBorder() {
