@@ -132,7 +132,7 @@ final class ModMouseDrag {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let manager = self.manager, let window = self.activeWindow, let mode else { return }
                 self.activeWindow = nil
-                manager.endModDrag(window, wasResize: mode == .resize)
+                manager.endModDrag(window, wasResize: mode == .resize, dropPoint: loc)
             }
             return nil
 

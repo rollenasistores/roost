@@ -482,10 +482,7 @@ final class WindowManager {
         focus(window.id)
     }
 
-    func endModDrag(_ window: ManagedWindow, wasResize: Bool) {
-        let mouse = NSEvent.mouseLocation
-        let point = CGPoint(x: mouse.x, y: Display.primaryHeight - mouse.y)
-
+    func endModDrag(_ window: ManagedWindow, wasResize: Bool, dropPoint point: CGPoint) {
         if window.floating {
             dragging = nil
             window.floatFrame = window.element.frame
